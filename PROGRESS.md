@@ -23,7 +23,7 @@
 - Simulator (`arena/sim`): fills at next open, 0.05% fee + 0.05% slippage, whole shares, buys reduced to fit cash, sells before buys.
 - Equity, SPY buy-and-hold benchmark, leaderboard (return, Sharpe, max drawdown, trades).
 - Dashboard PWA (`/dashboard`): Leaderboard, Decisions (tap for analyst/bull/bear/judge/risk), System (runs, errors, AI spend vs cap). Light/dark, installable. Published by the "Dashboard" workflow.
-- 121 tests passing, including a multi-day simulation.
+- 124 tests passing, including a multi-day simulation.
 - Teams only decide after 4pm New York; a run started during market hours collects data and fills orders but skips decisions.
 
 ## Done — Phase 3 (post-mortems and lesson book)
@@ -79,6 +79,8 @@
 - 2026-11-12: after the conviction fix, team A traded (bought Amazon and Walmart Nov 11, Advanced Micro Devices queued for Nov 12). B and C judges chose "buy" at 0.55-0.58 three times and were blocked by their 0.60 minimum, so B and C now use 0.55 like A.
 
 - 2026-11-14 team focus (`focus_sectors` in teams.yaml), enforced in code: A buys only Technology, Communication Services and Consumer Discretionary (13 stocks); B any of the 30; C only Financials, Health Care, Consumer Staples, Energy, Industrials and Utilities (17). Stocks held outside the focus can still be sold. Pending buys outside a team's focus are cancelled at execution (C's Alphabet order for Nov 16). Teams only see prices, news and quant scores for stocks they may trade.
+
+- 2026-12-07 review of the first live month: teams skipped 7 of 22 trading days because GitHub started the evening job so late that it was already the next day in New York. Fix: a run now works on the last trading day that has closed (not "today"), waits for that day's closing prices before deciding, and three backup schedule times were added (repeats are harmless). A rejected API key (expired 2026-12-04) now turns the run red so GitHub emails the owner.
 
 ## Next
 All six phases are built. Remaining: switch to live AI when ready (see docs/SETUP.md section 7), then let it run for months before judging results.

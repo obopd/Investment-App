@@ -121,3 +121,11 @@ def test_no_decisions_before_the_close(world):
     assert db.select("decisions") == []
     run_day(db, prices, DAYS[0])                                     # the evening run still decides
     assert db.select("decisions")
+
+
+def test_decisions_wait_for_the_days_closing_prices(world):
+    db, prices = world
+    for rows in prices.bars.values():          # the provider hasn't published Nov 2 yet
+        rows[:] = [r for r in rows if r["date"] < DAYS[0].isoformat()]
+    r = run_day(db, prices, DAYS[0])
+    assert "waiting for" in r["summary"]["decisions"]["skipped"] and db.select("decisions") == []

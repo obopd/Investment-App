@@ -36,3 +36,16 @@ def test_next_and_previous_trading_day_skip_holidays_and_weekends():
 def test_full_company_names_for_display():
     from arena.config import stock_name
     assert stock_name("WMT") == "Walmart" and stock_name("LLY") == "Eli Lilly" and stock_name("XYZ") == "XYZ"
+
+
+def test_late_runs_still_work_on_the_day_that_just_closed():
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    from arena.market_calendar import last_closed_trading_day
+    ny = ZoneInfo("America/New_York")
+    at = lambda *a: datetime(*a, tzinfo=ny)
+    assert last_closed_trading_day(at(2026, 11, 16, 18, 30)) == date(2026, 11, 16)   # Monday evening
+    assert last_closed_trading_day(at(2026, 11, 17, 0, 9)) == date(2026, 11, 16)     # past midnight: still Monday
+    assert last_closed_trading_day(at(2026, 12, 2, 13, 21)) == date(2026, 12, 1)     # next day, market open
+    assert last_closed_trading_day(at(2026, 11, 27, 0, 12)) == date(2026, 11, 25)    # day after Thanksgiving, early
+    assert last_closed_trading_day(at(2026, 11, 28, 10, 0)) == date(2026, 11, 27)    # Saturday -> Friday
