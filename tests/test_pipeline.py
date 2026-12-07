@@ -67,3 +67,12 @@ def test_all_collectors_failing_marks_run_failed(monkeypatch):
     assert result["errors"]["prices"].startswith("PriceProviderError")
     assert result["errors"]["filings"].startswith("FilingsError")
     assert db.select("runs")[0]["status"] in ("partial", "failed")
+
+
+def test_rejected_api_key_makes_the_run_fail_loudly(monkeypatch):
+    fake = {"status": "partial", "errors": {}, "summary": {"ai": {"failures": [
+        {"role": "fact_cards", "error": "AuthenticationError: 401 invalid x-api-key"}]}}}
+    monkeypatch.setattr(pipeline, "run", lambda *a, **k: fake)
+    assert pipeline.main(["--dry-run", "--date", "2026-12-04"]) == 1
+    fake["summary"]["ai"]["failures"] = []
+    assert pipeline.main(["--dry-run", "--date", "2026-12-04"]) == 0

@@ -5,6 +5,12 @@ on:
     # Tiingo publishes end-of-day prices. Weekdays only; holidays are skipped in code.
     # GitHub only runs schedules from the default branch (main).
     - cron: "30 23 * * 1-5"
+    # Backups, because GitHub often starts scheduled jobs hours late or skips them. Every run
+    # works on the last trading day that has closed, and repeats are harmless (nothing is
+    # decided or charged twice). In UTC these fall on the next weekday morning (Tue-Sat).
+    - cron: "17 2 * * 2-6"
+    - cron: "47 4 * * 2-6"
+    - cron: "7 12 * * 2-6"
   workflow_dispatch:
     inputs:
       date:

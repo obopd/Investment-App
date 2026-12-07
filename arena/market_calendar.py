@@ -77,6 +77,18 @@ def is_trading_day(d: date) -> bool:
     return d.weekday() < 5 and d not in nyse_holidays(d.year) and d not in SPECIAL_CLOSURES
 
 
+def last_closed_trading_day(now_ny) -> date:
+    """The most recent trading day whose 4pm New York close has passed at `now_ny`.
+
+    GitHub's scheduler can start the evening job hours late, past midnight in New York; using
+    "today's date" then pointed at the next (still open) day and the teams skipped deciding."""
+    from datetime import time
+    d = now_ny.date()
+    if is_trading_day(d) and now_ny.time() >= time(16, 0):
+        return d
+    return previous_trading_day(d)
+
+
 def next_trading_day(d: date) -> date:
     d += timedelta(days=1)
     while not is_trading_day(d):

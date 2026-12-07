@@ -33,7 +33,7 @@ from arena.llm.budget import BudgetGuard
 from arena.llm.client import make_llm
 from arena.llm.credit import credit_status
 from arena.lookahead import NEW_YORK, decision_cutoff
-from arena.market_calendar import is_trading_day
+from arena.market_calendar import is_trading_day, last_closed_trading_day
 from arena.sim import executor
 
 
@@ -202,7 +202,8 @@ def run(run_date: date, db, *, dry_run: bool = False, force: bool = False,
 
     # 8. Team decisions -> orders for the next trading day's open. Only after the close: a
     # run started during the trading day would decide on stale data and use up the day.
-    if now >= decision_cutoff(run_date) or force:
+    have_close = bool(db.select("prices_daily", {"ticker": bench, "date": run_date}, columns="date", limit=1))
+    if (now >= decision_cutoff(run_date) and have_close) or force:
         quant = None
         try:   # the quant model is optional: no model file yet = no scores
             quant = quant_scores(db, run_date, stocks, [s["sector"] for s in universe["stocks"]], bench,
@@ -212,8 +213,10 @@ def run(run_date: date, db, *, dry_run: bool = False, force: bool = False,
             errors["quant"] = f"{type(e).__name__}: {e}"[:300]
         step("decisions", lambda: {t["name"]: run_team(db, llm, t, run_date, stocks, bench, risk_cfg,
                                                        run_row["id"], quant) for t in teams})
-    else:
+    elif now < decision_cutoff(run_date):
         summary["decisions"] = {"skipped": "market still open; teams decide after 4pm New York"}
+    else:
+        summary["decisions"] = {"skipped": f"waiting for {run_date} closing prices; a later run will decide"}
 
     summary["ai"] = {"mode": mode, "available": llm.available, "calls": llm.calls,
                      "failures": llm.failures[:10], **guard.summary()}
@@ -248,10 +251,17 @@ def main(argv=None) -> int:
                    help="don't fetch prices/news/filings (for quick checks; saves the Tiingo hourly limit)")
     args = p.parse_args(argv)
 
-    run_date = date.fromisoformat(args.date) if args.date else datetime.now(NEW_YORK).date()
+    run_date = (date.fromisoformat(args.date) if args.date
+                else last_closed_trading_day(datetime.now(NEW_YORK)))
     db = MemoryDB() if args.dry_run else SupabaseDB.from_env()
     result = run(run_date, db, dry_run=args.dry_run, force=args.force, skip_collect=args.skip_collect)
     print(json.dumps({"date": run_date.isoformat(), **result}, indent=2, default=str))
+    failures = (result.get("summary", {}).get("ai") or {}).get("failures") or []
+    if any("authentication" in (f.get("error") or "").lower() or "invalid x-api-key" in (f.get("error") or "")
+           for f in failures):
+        print("::error::The Anthropic API key was rejected (expired or deleted). Create a new key in the "
+              "Claude Console and update the ANTHROPIC_API_KEY secret on GitHub. Data collection still ran.")
+        return 1
     credit = result.get("summary", {}).get("credit") or {}
     if credit.get("out_of_credit"):
         # A red X on the workflow makes GitHub email the owner: the only push alert we have.
