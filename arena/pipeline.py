@@ -19,6 +19,7 @@ from arena import config
 from arena.agents.team import run_team
 from arena.data.common import utcnow
 from arena.data.filings import collect_filings, require_user_agent
+from arena.data.fundamentals import load_fundamentals
 from arena.data.news import collect_news
 from arena.data.prices import TiingoProvider, collect_prices, history_start_from_config
 from arena.data.tagging import TickerTagger
@@ -211,8 +212,16 @@ def run(run_date: date, db, *, dry_run: bool = False, force: bool = False,
             summary["quant"] = {"available": bool(quant), "as_of": quant and quant["as_of"]}
         except Exception as e:
             errors["quant"] = f"{type(e).__name__}: {e}"[:300]
+        fundamentals = None
+        if any((t.get("config") or {}).get("fundamentals") for t in teams) and not skip_collect:
+            try:   # optional, like the quant model: if SEC is unreachable the team decides without it
+                fundamentals = load_fundamentals(session, stocks, run_date, executor.latest_closes(db, stocks, run_date))
+                summary["fundamentals"] = {"companies": len(fundamentals["by_ticker"]),
+                                           "errors": fundamentals["errors"]}
+            except Exception as e:
+                errors["fundamentals"] = f"{type(e).__name__}: {e}"[:300]
         step("decisions", lambda: {t["name"]: run_team(db, llm, t, run_date, stocks, bench, risk_cfg,
-                                                       run_row["id"], quant) for t in teams})
+                                                       run_row["id"], quant, fundamentals) for t in teams})
     elif now < decision_cutoff(run_date):
         summary["decisions"] = {"skipped": "market still open; teams decide after 4pm New York"}
     else:

@@ -105,7 +105,8 @@ def test_going_live_retires_practice_team(world, monkeypatch):
     rows = db.select("teams", order="id.asc")
     assert [(t["name"], t["status"], t["config"]["mode"]) for t in rows] == [
         ("A", "retired", "practice"), ("B", "retired", "practice"), ("C", "retired", "practice"),
-        ("A", "active", "live"), ("B", "active", "live"), ("C", "active", "live")]
+        ("D", "retired", "practice"),
+        ("A", "active", "live"), ("B", "active", "live"), ("C", "active", "live"), ("D", "active", "live")]
     for t in db.select("teams", {"status": "retired"}):
         assert all(o["status"] != "pending" for o in db.select("orders", {"team_id": t["id"]}))
     assert result["summary"]["ai"]["available"] is False       # no key: AI skipped, data still collected
