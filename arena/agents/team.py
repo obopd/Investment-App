@@ -5,6 +5,7 @@ from datetime import date
 from pydantic import BaseModel, Field, ValidationError
 
 from arena import config
+from arena.data.fundamentals import fundamentals_line
 from arena.agents import prompts
 from arena.agents.inputs import build_inputs
 from arena.lookahead import LookAheadError
@@ -179,6 +180,15 @@ def mock_verdict(c: Candidate):
 
 
 # ---------- the daily process ----------
+def fundamentals_text(fin: dict | None, only) -> str:
+    rows = (fin or {}).get("by_ticker") or {}
+    lines = [fundamentals_line(t, rows[t]) for t in sorted(rows) if t in only]
+    if not lines:
+        return "Not available."
+    return ("From the latest 10-Q/10-K filed before today. Margins and growth are for the period "
+            "shown; growth compares the same months a year earlier.\n" + "\n".join(lines))
+
+
 def quant_text(quant: dict | None, only: set[str] | None = None) -> str:
     if not quant or not quant.get("scores"):
         return "Not available."
@@ -195,7 +205,7 @@ def quant_text(quant: dict | None, only: set[str] | None = None) -> str:
 
 
 def run_team(db, llm, team: dict, run_date: date, stocks: list[str], benchmark: str,
-             risk_cfg: dict, run_id=None, quant: dict | None = None) -> dict:
+             risk_cfg: dict, run_id=None, quant: dict | None = None, fundamentals: dict | None = None) -> dict:
     cfg = team["config"]
     tid = team["id"]
     summary = {"decisions": 0, "orders": 0, "skipped": None}
@@ -206,6 +216,11 @@ def run_team(db, llm, team: dict, run_date: date, stocks: list[str], benchmark: 
     inputs = build_inputs(db, cfg, tid, run_date, stocks + [benchmark])
     if quant and quant["as_of"] > run_date.isoformat():
         raise LookAheadError(f"quant scores from {quant['as_of']} used for a {run_date} decision")
+    # Financial statements only for teams that use them (team D tests whether they help).
+    fin = fundamentals if cfg.get("fundamentals") else None
+    for t, s in ((fin or {}).get("by_ticker") or {}).items():
+        if s["filed"] >= run_date.isoformat():
+            raise LookAheadError(f"{t} statements filed {s['filed']} used for a {run_date} decision")
     pf, prices = inputs["portfolio"], inputs["prices"]
     closes = {t: s["close"] for t, s in prices.items()}
     for_date = next_order_date(run_date)
@@ -255,7 +270,9 @@ def run_team(db, llm, team: dict, run_date: date, stocks: list[str], benchmark: 
     shown_cards = [c for c in inputs["fact_cards"] if c["ticker"] in allowed or c["ticker"] is None]
     analyst_prompt = (f"Decision date: {run_date} (after the close).\nAllowed tickers: {', '.join(allowed)}\n{focus_note}\n"
                       f"PORTFOLIO\n{portfolio_text(pf, closes)}\n\nPRICES\n{prices_text(shown_prices)}\n\n"
-                      f"FACT CARDS\n{cards_text(shown_cards)}\n\nQUANT MODEL\n{quant_text(quant, set(allowed))}\n\nLESSONS\n"
+                      f"FACT CARDS\n{cards_text(shown_cards)}\n\n"
+                      + (f"FINANCIAL STATEMENTS\n{fundamentals_text(fin, set(allowed))}\n\n" if fin else "")
+                      + f"QUANT MODEL\n{quant_text(quant, set(allowed))}\n\nLESSONS\n"
                       + ("\n".join(f"- {l['text']}" for l in inputs["lessons"]) or "None yet."))
     try:
         result = llm.json("analyst", analyst_sys, analyst_prompt, ANALYST_SCHEMA,
@@ -275,7 +292,8 @@ def run_team(db, llm, team: dict, run_date: date, stocks: list[str], benchmark: 
             evidence = cards_text([x for x in inputs["fact_cards"] if x["id"] in c.fact_card_ids] or inputs["fact_cards"], c.ticker)
             case = (f"Decision date: {run_date}. Proposed action: {c.action.upper()} {c.ticker}.\n"
                     f"Analyst report: {c.report}\n\nPRICES\n{prices_text(prices, [c.ticker, 'SPY'])}\n\n"
-                    f"EVIDENCE\n{evidence}\n\nPORTFOLIO\n{portfolio_text(pf, closes)}")
+                    f"EVIDENCE\n{evidence}\n\nPORTFOLIO\n{portfolio_text(pf, closes)}"
+                    + (f"\n\nFINANCIAL STATEMENTS\n{fundamentals_text(fin, {c.ticker})}" if fin else ""))
             bull = llm.text("bull", prompts.BULL, case, max_tokens=2000, model_key=models.get("bull"),
                             mock=lambda c=c: f"[practice] Case for {c.action} {config.stock_name(c.ticker)}: trend and cited cards.")
             bear = llm.text("bear", prompts.BEAR, case, max_tokens=2000, model_key=models.get("bear"),

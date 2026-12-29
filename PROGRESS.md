@@ -82,6 +82,8 @@
 
 - 2026-12-07 review of the first live month: teams skipped 7 of 22 trading days because GitHub started the evening job so late that it was already the next day in New York. Fix: a run now works on the last trading day that has closed (not "today"), waits for that day's closing prices before deciding, and three backup schedule times were added (repeats are harmless). A rejected API key (expired 2026-12-04) now turns the run red so GitHub emails the owner.
 
+- 2026-12-29 experiment, financial statements (재무제표): new team **D** is an exact copy of B that also reads each company's latest 10-Q/10-K numbers from SEC EDGAR's free XBRL "company facts" API (revenue, growth vs a year earlier, operating and net margin, EPS, P/E, free cash flow, debt/equity). Only statements filed before the decision day are used (tested). D starts with fresh $100k; comparing D with B (same news, same settings) shows whether the statements help. Few weeks of data will be mostly noise; judge over months. NextEra Energy is left out (its SEC data stopped in early 2026).
+
 ## Next
 All six phases are built. Remaining: switch to live AI when ready (see docs/SETUP.md section 7), then let it run for months before judging results.
 

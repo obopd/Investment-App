@@ -93,16 +93,16 @@ def test_safeguards(kwargs, run, mode, reason):
     assert len(db.select("teams", {"status": "active"})) == 3
 
 
-def test_three_founding_teams_are_seeded_and_evolved_children_are_kept():
+def test_founding_teams_are_seeded_and_evolved_children_are_kept():
     db = MemoryDB()
     teams = pipeline.seed_teams(db, RUN, "live", 100_000)
-    assert [t["name"] for t in teams] == ["A", "B", "C"]
+    assert [t["name"] for t in teams] == ["A", "B", "C", "D"]
     # Evolution retired B and added a child: the founder must not come back.
     b = next(t for t in teams if t["name"] == "B")
     db.update("teams", {"id": b["id"]}, {"status": "retired"})
     db.insert("teams", [{"name": "A2", "generation": 1, "status": "active", "config": {"mode": "live"}}])
     again = pipeline.seed_teams(db, RUN, "live", 100_000)
-    assert sorted(t["name"] for t in again) == ["A", "A2", "C"]
+    assert sorted(t["name"] for t in again) == ["A", "A2", "C", "D"]
 
 
 def test_renaming_keeps_the_same_team_and_its_money():
@@ -113,5 +113,7 @@ def test_renaming_keeps_the_same_team_and_its_money():
                                  "config": {"mode": "practice"}}], returning=True)[0]
         db.insert("portfolios", [{"team_id": t["id"], "cash": 123.0}])
     teams = pipeline.seed_teams(db, RUN, "practice", 100_000)
-    assert [(t["name"], t["config"]["key"]) for t in teams] == [("A", "trend"), ("B", "news"), ("C", "steady")]
-    assert len(db.select("teams")) == 3 and all(p["cash"] == 123.0 for p in db.select("portfolios"))
+    assert [(t["name"], t["config"]["key"]) for t in teams] == [
+        ("A", "trend"), ("B", "news"), ("C", "steady"), ("D", "news_financials")]
+    # A team added to teams.yaml later starts fresh; the renamed ones keep their money.
+    assert [p["cash"] for p in db.select("portfolios", order="team_id.asc")] == [123.0] * 3 + [100_000]

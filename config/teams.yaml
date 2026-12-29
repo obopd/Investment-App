@@ -48,3 +48,19 @@ teams:
     max_fact_cards_in_prompt: 40
     shared_lessons: false
     models: {analyst: cheap, bull: cheap, bear: cheap, judge: strong}
+
+  # Experiment (started Dec 2026): an exact copy of B that also reads each company's financial
+  # statements (재무제표) from SEC filings. Comparing D with B shows whether they help.
+  - key: news_financials
+    name: D
+    holding_style: short
+    news_weight: 0.8
+    min_source_trust: 0.55
+    min_conviction: 0.55
+    focus_sectors: all
+    max_candidates_per_day: 3
+    fact_card_lookback_days: 4
+    max_fact_cards_in_prompt: 50
+    shared_lessons: false
+    fundamentals: true            # adds a FINANCIAL STATEMENTS section to the team's prompts
+    models: {analyst: cheap, bull: cheap, bear: cheap, judge: strong}
