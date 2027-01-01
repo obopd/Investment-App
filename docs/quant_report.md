@@ -1,6 +1,6 @@
 # Quant model report
 
-_Generated 2026-12-02 03:36 UTC by the monthly retraining workflow._
+_Generated 2027-01-01 15:25 UTC by the monthly retraining workflow._
 
 ## Honest summary
 
@@ -10,15 +10,15 @@ What it predicts: each stock's return minus SPY's over the next 20 trading days,
 
 ## Walk-forward results
 
-Tested 226 months (2008-01 to 2026-10). Each month the model was trained only on data whose outcome was known before that month (with a 20-day gap), then tested on the month.
+Tested 228 months (2008-01 to 2026-12). Each month the model was trained only on data whose outcome was known before that month (with a 20-day gap), then tested on the month.
 
 | Measure | Model | Naive baseline |
 |---|---|---|
-| Rank correlation with outcome (IC), monthly average | +0.020 | 0 (no skill) |
-| IC t-statistic (monthly) | +1.62 | – |
+| Rank correlation with outcome (IC), monthly average | +0.021 | 0 (no skill) |
+| IC t-statistic (monthly) | +1.72 | – |
 | Daily IC: model vs. simple 60-day momentum ranking | +0.020 | +0.012 |
 | Months with positive IC | 58% | 50% |
-| Top fifth minus bottom fifth, 20-day excess return | +0.80% | 0% |
+| Top fifth minus bottom fifth, 20-day excess return | +0.81% | 0% |
 
 IC is the rank correlation between predicted and actual excess returns across the ~30 stocks; 0.02-0.05 is typical for useful real-world signals, and with only 30 stocks the numbers are noisy.
 
@@ -44,27 +44,27 @@ IC is the rank correlation between predicted and actual excess returns across th
 | 2023 | +0.064 |
 | 2024 | +0.104 |
 | 2025 | +0.011 |
-| 2026 | -0.066 |
+| 2026 | -0.032 |
 
 ## Current model
 
-Trained through 2026-10-30 on 182,877 samples (ridge, lambda 10.0).
+Trained through 2026-12-02 on 183,537 samples (ridge, lambda 10.0).
 
 | Feature | Weight |
 |---|---|
-| mom_5 | -0.00103 |
-| mom_20 | +0.00083 |
-| mom_60 | +0.00185 |
-| mom_120 | -0.00357 |
-| vol_20 | -0.00292 |
-| vol_60 | +0.00550 |
-| volume_chg | -0.00034 |
-| drawdown_60 | -0.00142 |
-| vs_ma20 | +0.00228 |
-| vs_ma50 | -0.00301 |
-| vs_ma200 | +0.00589 |
-| sector_rel_20 | +0.00011 |
-| vs_spy_20 | +0.00083 |
+| mom_5 | -0.00111 |
+| mom_20 | +0.00082 |
+| mom_60 | +0.00191 |
+| mom_120 | -0.00348 |
+| vol_20 | -0.00296 |
+| vol_60 | +0.00551 |
+| volume_chg | -0.00042 |
+| drawdown_60 | -0.00145 |
+| vs_ma20 | +0.00238 |
+| vs_ma50 | -0.00299 |
+| vs_ma200 | +0.00571 |
+| sector_rel_20 | +0.00016 |
+| vs_spy_20 | +0.00082 |
 
 ## Limits
 
